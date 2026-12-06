@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RCW wedstrijdteller</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: langs de lijn, groot, snel, foutbestendig
+   IDEA: scorebord van RC Wageningen, paars met krijtwit
+   PICTURE: scorebord en tikknoppen zijn het beeld
+   COLOUR+TYPE: RCW paars (tint geschat), wit, tegenstander oranje; Barlow Condensed
+   LAYOUT: vaste kop met stand en klok, tabs, één kolom */
+:root{color-scheme:light dark;--p:#5b2c83;--pd:#331a4d;--o:#e07a2e;--bg:light-dark(#f6f3fa,#140b1f);--card:light-dark(#fff,#21142f);--ink:light-dark(#1d1028,#f3eef8);--mute:light-dark(#6b5c78,#ab9cba);--line:light-dark(#e2d9ea,#36254a);--pt:light-dark(#5b2c83,#c9a6ee)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.c{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:800;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}
+button{border:0;border-radius:12px;min-height:44px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:0 14px 48px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#setup{max-width:640px;margin:0 auto;padding:18px 14px 40px}
+.hero{background:var(--p);color:#fff;border-radius:18px;padding:22px 18px;margin-bottom:18px}
+.hero h1{font-size:40px}.hero p{margin:6px 0 0;opacity:.85}
+label.f{display:block;font-weight:600;margin:14px 0 6px}
+input.t{width:100%;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--card)}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cats button{background:var(--card);border:2px solid var(--line);min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.cats button b{font:800 22px "Barlow Condensed",sans-serif}.cats button span{font-size:13px;color:var(--mute)}
+.cats button[aria-pressed=true]{border-color:var(--p);background:var(--p);color:#fff}.cats button[aria-pressed=true] span{color:#e8dcf5}
+.big{width:100%;margin-top:22px;background:var(--p);color:#fff;font:800 24px "Barlow Condensed",sans-serif;min-height:58px}
+.err{color:var(--o);font-weight:600;min-height:1.5em;margin:8px 0 0}
+</style>
+<section id="setup" hidden>
+  <div class="hero"><h1>Wedstrijdteller</h1><p>Stand, line-outs, scrums en penalties met één tik bijhouden.</p></div>
+  <form id="sf">
+    <label class="f" for="ta">Team 1 (paars)</label>
+    <input class="t" id="ta" maxlength="24" autocomplete="off" value="RCW">
+    <label class="f" for="tb">Team 2 (oranje)</label>
+    <input class="t" id="tb" maxlength="24" autocomplete="off" placeholder="Bijv. Mokum">
+    <label class="f">Leeftijdscategorie</label>
+    <div class="cats" id="cats"></div>
+    <button class="big" type="submit">Start wedstrijd</button>
+    <p class="err" id="err" aria-live="polite"></p>
+  </form>
+</section>
+
+<style>
+#match{display:none}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 0}
+.board{background:linear-gradient(160deg,var(--p),var(--pd));color:#fff;border-radius:16px;padding:10px 12px 10px}
+.sb{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px}
+.tm{display:flex;flex-direction:column;align-items:flex-start}.tm.r{align-items:flex-end}
+.tm .n{font-weight:600;font-size:14px;opacity:.9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.tm .s{font:800 46px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.tm.r .s{color:#ffc79c}
+.clk{text-align:center}.clk .t{font:800 34px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.clk .t.over{color:#ffd54d}.clk small{display:block;font-size:12px;opacity:.8;white-space:nowrap}
+.ctl{display:grid;grid-template-columns:1fr 1.1fr 1fr .6fr .6fr;gap:6px;margin-top:8px}
+.ctl .ic{font-size:20px;padding:0}
+.ctl button{background:rgba(255,255,255,.15);color:#fff;font-weight:600;font-size:15px}
+.ctl button[aria-pressed=true],.ctl .go{background:#fff;color:var(--p);font-weight:800}
+.bin{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.bin:empty{display:none}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:10px;padding:4px 10px;font-weight:600;font-size:14px;min-height:34px;border:0}
+.chip b{font:800 19px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.chip.y{background:#ffd23f;color:#2a2000}.chip.r{background:#d7263d;color:#fff}
+.chip.ok{background:#fff;color:#1d6f42;animation:pulse 1s infinite alternate}
+@keyframes pulse{to{background:#c8f0d6}}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 0;scrollbar-width:none}
+.tabs button{flex:1 0 auto;background:var(--card);border:1px solid var(--line);padding:0 12px;font-weight:600;font-size:15px}
+.tabs button[aria-selected=true]{background:var(--p);border-color:var(--p);color:#fff}
+#msg{font-size:14px;color:var(--mute);min-height:1.4em;margin:0}
+</style>
+<section id="match">
+  <div class="top"><div class="wrap" style="padding-bottom:0">
+    <div class="board">
+      <div class="sb">
+        <div class="tm"><span class="n" id="na"></span><span class="s" id="sa">0</span></div>
+        <div class="clk"><div class="t" id="clock">00:00</div><small id="sub"></small></div>
+        <div class="tm r"><span class="n" id="nb"></span><span class="s" id="sbb">0</span></div>
+      </div>
+      <div class="ctl">
+        <button data-act="half" data-v="1" id="h1">1e helft</button>
+        <button data-act="go" class="go" id="go">Start</button>
+        <button data-act="half" data-v="2" id="h2">2e helft</button>
+        <button class="ic" data-act="undo" aria-label="Laatste invoer ongedaan maken" title="Ongedaan maken">↶</button>
+        <button class="ic" data-act="resetmenu" aria-label="Reset" title="Reset">⟲</button>
+      </div>
+      <div class="bin" id="bin" aria-live="polite"></div>
+    </div>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <p id="msg" aria-live="polite"></p>
+  </div></div>
+  <div class="wrap" id="panel"></div>
+</section>
+
+<style>
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.col h2{font-size:22px;margin:6px 0 8px;padding-left:8px;border-left:5px solid;overflow-wrap:anywhere}
+.A{--tc:var(--p)}.B{--tc:var(--o)}
+.col h2{border-color:var(--tc)}
+.sbtn{width:100%;margin-bottom:8px;min-height:62px;background:var(--card);border:2px solid color-mix(in srgb,var(--tc) 60%,transparent);display:flex;justify-content:space-between;align-items:center;padding:0 12px;font-weight:600;transition:transform .08s}
+.sbtn b{font:800 26px "Barlow Condensed",sans-serif;color:var(--tc)}
+.B .sbtn b{color:light-dark(#b85c17,var(--o))}.A .sbtn b{color:var(--pt)}
+.sbtn:active,.tap:active{transform:scale(.96)}
+h3.sec{font-size:22px;margin:18px 0 6px}
+ol.lg{list-style:none;margin:0;padding:0}
+ol.lg li{display:grid;grid-template-columns:3em 1fr auto auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+ol.lg .m{font:800 18px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+ol.lg .st{font:800 17px "Barlow Condensed",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+ol.lg .x{min-height:36px;width:40px;background:transparent;color:var(--mute);font-size:20px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;background:var(--tc)}
+.empty{color:var(--mute);padding:8px 0;font-size:15px}
+.row{display:grid;grid-template-columns:5.4em 1fr 1fr;gap:8px;margin-top:10px}
+.lab{display:flex;flex-direction:column;justify-content:center;font-size:14px;font-weight:600;line-height:1.2;padding-left:9px;border-left:5px solid var(--tc);overflow-wrap:anywhere}
+.lab b{font:800 19px "Barlow Condensed",sans-serif}
+.tap{min-height:70px;background:var(--card);border:2px solid color-mix(in srgb,var(--tc) 60%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .08s}
+.tap span{font-size:13px;color:var(--mute);font-weight:600;overflow-wrap:anywhere;text-align:center}
+.tap b{font:800 30px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;color:var(--tc)}
+.tap.A b{color:var(--pt)}.tap.B b{color:light-dark(#b85c17,var(--o))}
+.re{grid-column:2/-1;min-height:44px;background:transparent;border:2px dashed var(--line);font-weight:600;font-size:15px;color:var(--mute)}
+.pen{min-height:96px;flex-direction:column;justify-content:center;gap:2px}
+.pen b{font-size:36px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.cards button{min-height:56px;font-weight:700;font-size:14px;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.cards .y{background:#ffd23f;color:#2a2000}.cards .r{background:#d7263d;color:#fff}.cards .r2{background:#fff;color:#d7263d;border:2px solid #d7263d}
+.cards b{font:800 20px "Barlow Condensed",sans-serif}
+.wa{display:flex;align-items:center;justify-content:center;grid-column:1/-1;min-height:48px;border-radius:12px;background:#25d366;color:#06301a;font-weight:800;text-decoration:none}
+</style>
+
+<style>
+.tbl{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px 4px;margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{color:var(--mute);font-weight:600}td small{color:var(--mute)}
+tr.h td{font:800 18px "Barlow Condensed",sans-serif;border-bottom:0;padding-top:12px}
+.note{font-size:13px;color:var(--mute);margin:8px 0}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0 4px}
+.acts button{background:var(--card);border:1px solid var(--line);font-weight:600;font-size:15px}
+.acts .xl{grid-column:1/-1;background:#1d6f42;border-color:#1d6f42;color:#fff;font-weight:800;min-height:52px}
+.acts .xl[disabled]{opacity:.5}.acts .warn{color:var(--o)}
+</style>
+
+<style>
+#sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+#sheet[hidden]{display:none}
+.shade{position:absolute;inset:0;background:rgba(10,4,18,.55)}
+.sp{position:relative;width:100%;max-width:640px;background:var(--bg);border-radius:20px 20px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.sp h3{font-size:24px;margin-bottom:4px}.sp p{margin:0 0 10px;color:var(--mute);font-size:14px}
+.opts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.opts.w{grid-template-columns:1fr 1fr}
+.opts button{background:var(--card);border:2px solid var(--line);min-height:54px;font:800 22px "Barlow Condensed",sans-serif}
+.opts.w button{font:600 17px Barlow,sans-serif}
+.opts button.wide{grid-column:1/-1;font:600 17px Barlow,sans-serif}
+.opts button.ok{background:var(--p);border-color:var(--p);color:#fff}
+.sp .cancel{width:100%;margin-top:10px;background:transparent;border:1px solid var(--line);font-weight:600}
+</style>
+<div id="sheet" hidden><div class="shade" data-close></div><div class="sp" role="dialog" aria-modal="true" aria-labelledby="shT"><h3 id="shT"></h3><p id="shP"></p><div class="opts" id="shO"></div><button class="cancel" id="shC" data-close>Annuleren</button></div></div>
+
+<script>
+{
+const KEY='rcw-teller-v2';
+const CATS=[['Cubs',25],['Junioren',30],['Colts',35],['Senioren',40]];
+const PTS={try:5,con:2,conx:0,pg:3,dg:3,pt:7};
+const LBL={try:'Try',con:'Conversie',conx:'Conversie mis',pg:'Penaltydoel',dg:'Dropgoal',pt:'Penalty try'};
+const KN={lo:'Line-out',sm:'Scrum'};
+const CL={y:'Geel',r20:'Rood (20 min)',r:'Rood (permanent)'},DUR={y:10,r20:20};
+const WHY=['Offside','Ruck/maul','Tackle','Scrum','Line-out','Obstructie','Hoog/gevaarlijk','Overig'];
+const fresh=last=>({setup:null,last:last||{a:'RCW',b:'',cat:1},half:1,acc:[0,0],start:null,ev:[],tab:'score'});
+let S=fresh();
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.ev))S=s}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const N=t=>S.setup?(t==='A'?S.setup.a:S.setup.b):'';
+const LEN=()=>S.setup?S.setup.len:30;
+const elapsed=()=>S.acc[S.half-1]+(S.start?Date.now()-S.start:0);
+const mmss=ms=>{const s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const minute=(h,ms)=>Math.floor(ms/60000)+1+(h===2?LEN():0);
+const cnt=f=>S.ev.filter(f).length;
+const inH=(e,h)=>!h||e.h===h;
+const pts=(t,h)=>S.ev.reduce((a,e)=>a+(e.k==='sc'&&e.team===t&&inH(e,h)?PTS[e.type]:0),0);
+const pct=(a,n)=>n?Math.round(a/n*100)+'%':'-';
+let lock=null;
+async function wake(on){try{if(on&&navigator.wakeLock&&!lock)lock=await navigator.wakeLock.request('screen');else if(!on&&lock){await lock.release();lock=null}}catch(e){lock=null}}
+let mt;const say=t=>{$('msg').textContent=t;clearTimeout(mt);mt=setTimeout(()=>$('msg').textContent='',4000)};
+const vib=()=>{try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}};
+
+/* setup */
+let cat=S.last.cat??1;
+function drawSetup(){
+  $('ta').value=S.last.a||'';$('tb').value=S.last.b||'';
+  $('cats').innerHTML=CATS.map(([n,m],i)=>`<button type="button" data-cat="${i}" aria-pressed="${i===cat}"><b>${n}</b><span>2 x ${m} minuten</span></button>`).join('');
+}
+$('cats').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;cat=+b.dataset.cat;drawSetup2()};
+const drawSetup2=()=>document.querySelectorAll('[data-cat]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.cat===cat));
+$('sf').onsubmit=e=>{
+  e.preventDefault();const a=$('ta').value.trim(),b=$('tb').value.trim();
+  if(!a||!b){$('err').textContent='Vul beide teamnamen in.';return}
+  if(a.toLowerCase()===b.toLowerCase()){$('err').textContent='Geef de teams verschillende namen.';return}
+  S=fresh({a,b,cat});S.setup={a,b,cat:CATS[cat][0],len:CATS[cat][1]};save();show();
+};
+
+/* sheet */
+let shCb=null,shOpts=[];
+function pick(title,sub,opts,cb,wide,cancel){
+  shCb=cb;shOpts=opts;$('shT').textContent=title;$('shP').textContent=sub||'';
+  $('shO').className='opts'+(wide?' w':'');
+  $('shO').innerHTML=opts.map((o,i)=>`<button data-pv="${i}" class="${o.c||''}">${esc(o.l)}</button>`).join('');
+  $('shC').textContent=cancel||'Annuleren';$('sheet').hidden=false;
+  setTimeout(()=>{const f=$('shO').querySelector('button');f&&f.focus()},50);
+}
+const closeSheet=()=>{$('sheet').hidden=true;shCb=null};
+$('sheet').onclick=e=>{
+  const b=e.target.closest('[data-pv]');
+  if(b){const cb=shCb,v=shOpts[+b.dataset.pv].v;closeSheet();cb&&cb(v);return}
+  if(e.target.closest('[data-close]'))closeSheet();
+};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)closeSheet()});
+const nums=()=>Array.from({length:25},(_,i)=>({v:i+1,l:String(i+1)})).concat([{v:'',l:'Rugnummer onbekend',c:'wide'}]);
+
+function add(e,msg){e.h=S.half;e.ms=elapsed();e.at=Date.now();S.ev.push(e);save();render();vib();if(msg)say(msg+' ('+minute(e.h,e.ms)+"')");return e}
+const nr=v=>v===''||v==null?'':' #'+v;
+
+function scoreFlow(team,type){
+  if(type==='pt'){add({k:'sc',team,type,nr:''},`Penalty try ${N(team)}`);return}
+  pick(`${LBL[type]} ${N(team)}`,'Wie scoorde? Tik het rugnummer.',nums(),v=>{
+    add({k:'sc',team,type,nr:v},`${LBL[type]} ${N(team)}${nr(v)}`);
+    if(type==='try')pick(`Conversie ${N(team)}?`,'Of sla over en voer hem later in.',[{v:'con',l:'Raak (+2)',c:'ok'},{v:'conx',l:'Mis'}],c=>{
+      if(c==='conx'){add({k:'sc',team,type:'conx',nr:''},`Conversie mis ${N(team)}`);return}
+      pick(`Conversie ${N(team)} raak`,'Wie trapte?',nums(),k=>add({k:'sc',team,type:'con',nr:k},`Conversie ${N(team)}${nr(k)}`),false,'Toch niet');
+    },true,'Later invoeren');
+  });
+}
+
+/* tabs and panels */
+const TABS=[['score','Score'],['lo','Line-out'],['sm','Scrum'],['pen','Penalty/kaart'],['sum','Overzicht']];
+function logList(list,withScore){
+  if(!list.length)return '<p class="empty">Nog niets ingevoerd.</p>';
+  let a=0,b=0;const run={};
+  if(withScore)S.ev.forEach((e,i)=>{if(e.k==='sc'){e.team==='A'?a+=PTS[e.type]:b+=PTS[e.type];run[i]=a+'-'+b}});
+  return '<ol class="lg">'+list.slice().reverse().map(({e,i})=>`<li class="${e.team||e.th||e.against||'A'}"><span class="m">${minute(e.h,e.ms)}'</span><span>${desc(e)}</span><span class="st">${withScore&&run[i]?run[i]:''}</span><button class="x" data-act="del" data-v="${i}" aria-label="Verwijder">×</button></li>`).join('')+'</ol>';
+}
+function desc(e){
+  if(e.k==='sc')return `<span class="dot"></span>${LBL[e.type]} ${esc(N(e.team))}${e.nr!==''?' #'+esc(e.nr):''}`;
+  if(e.k==='card')return `<span class="dot" style="background:${e.col==='y'?'#ffd23f':'#d7263d'}"></span>${CL[e.col]} ${esc(N(e.team))}${e.nr!==''?' #'+esc(e.nr):''}${e.back?' · terug':''}`;
+  if(e.k==='pen')return `<span class="dot"></span>Penalty tegen ${esc(N(e.against))}${e.why?' · '+esc(e.why):''}`;
+  if(e.re)return `<span class="dot"></span>${KN[e.k]} ${esc(N(e.th))} opnieuw`;
+  return `<span class="dot"></span>${KN[e.k]} ${esc(N(e.th))} · ${esc(N(e.w))} wint${e.th!==e.w?' (gestolen)':''}`;
+}
+const idx=f=>S.ev.map((e,i)=>({e,i})).filter(o=>f(o.e));
+
+function pScore(){
+  const col=t=>`<div class="col ${t}"><h2>${esc(N(t))}</h2>`+
+    [['try','Try',5],['pg','Penaltydoel',3],['dg','Dropgoal',3],['pt','Penalty try',7]].map(([k,l,p])=>`<button class="sbtn" data-act="score" data-t="${t}" data-v="${k}"><span>${l}</span><b>+${p}</b></button>`).join('')+'</div>';
+  const open=['A','B'].map(t=>{const tr=cnt(e=>e.k==='sc'&&e.team===t&&e.type==='try'),cv=cnt(e=>e.k==='sc'&&e.team===t&&(e.type==='con'||e.type==='conx'));return tr>cv?`<button class="sbtn ${t}" style="--tc:var(--${t==='A'?'p':'o'})" data-act="conv" data-t="${t}"><span>Conversie ${esc(N(t))} nog invoeren</span><b>${tr-cv}</b></button>`:''}).join('');
+  return `<div class="cols">${col('A')}${col('B')}</div>${open}<h3 class="sec">Scoreverloop</h3>${logList(idx(e=>e.k==='sc'),true)}`;
+}
+function pSet(k){
+  const verb=k==='lo'?'gooit in':'brengt in';
+  const rows=['A','B'].map(th=>`<div class="row ${th}"><div class="lab"><b>${esc(N(th))}</b>${verb}</div>`+
+    ['A','B'].map(w=>`<button class="tap ${w}" style="--tc:var(--${w==='A'?'p':'o'})" data-act="set" data-k="${k}" data-t="${th}" data-v="${w}"><span>${esc(N(w))} wint</span><b>${cnt(e=>e.k===k&&!e.re&&e.th===th&&e.w===w&&e.h===S.half)}</b></button>`).join('')+
+    `<button class="re" data-act="re" data-k="${k}" data-t="${th}">${k==='lo'?'Line-out':'Scrum'} opnieuw · ${cnt(e=>e.k===k&&e.re&&e.th===th&&e.h===S.half)}</button></div>`).join('');
+  return `<h3 class="sec" style="margin-top:4px">${k==='lo'?'Line-outs':'Scrums'} <small style="font:600 14px Barlow;color:var(--mute)">tellers tonen ${S.half}e helft</small></h3>${rows}<p class="note">Opnieuw: de ${k==='lo'?'line-out':'scrum'} wordt overgedaan (bijvoorbeeld ${k==='lo'?'niet recht ingegooid':'ingestort of reset'}). Telt niet mee als gewonnen of verloren.</p><h3 class="sec">Logboek ${k==='lo'?'line-outs':'scrums'}</h3>${logList(idx(e=>e.k===k))}`;
+}
+function pPen(){
+  return `<div class="cols" style="margin-top:4px">`+['A','B'].map(t=>`<button class="tap pen ${t}" style="--tc:var(--${t==='A'?'p':'o'})" data-act="pen" data-t="${t}"><span>Penalty tegen</span><span style="font-size:17px;color:var(--ink)">${esc(N(t))}</span><b>${cnt(e=>e.k==='pen'&&e.against===t&&e.h===S.half)}</b></button>`).join('')+
+  `</div><p class="note">Tellers tonen de ${S.half}e helft. Na een tik kun je een reden kiezen of overslaan.</p>
+  <h3 class="sec">Kaarten</h3>`+['A','B'].map(t=>`<div class="col ${t}"><h2 style="font-size:19px">${esc(N(t))}</h2><div class="cards">
+    <button class="y" data-act="card" data-t="${t}" data-v="y"><b>Geel</b>10 min</button>
+    <button class="r2" data-act="card" data-t="${t}" data-v="r20"><b>Rood</b>20 min</button>
+    <button class="r" data-act="card" data-t="${t}" data-v="r"><b>Rood</b>permanent</button></div></div>`).join('')+
+  `<p class="note">De tijd telt alleen af als de wedstrijdklok loopt, en loopt door in de 2e helft. Is de tijd om, dan zie je bovenaan "mag terug". Tik daarop als de speler weer meedoet. Bij rood 20 min betekent dat: er mag een vervanger in.</p>
+  <h3 class="sec">Logboek penalties en kaarten</h3>${logList(idx(e=>e.k==='pen'||e.k==='card'))}`;
+}
+function statRows(){
+  const H=[1,2,0],R=[];
+  const sc=(t,ty)=>H.map(h=>cnt(e=>e.k==='sc'&&e.team===t&&e.type===ty&&inH(e,h)));
+  R.push(['h','Score']);
+  for(const t of ['A','B']){
+    R.push([N(t)+' punten',...H.map(h=>pts(t,h))]);
+    R.push([N(t)+' tries',...sc(t,'try')]);
+    R.push([N(t)+' conversies raak/poging',...H.map(h=>{const r=cnt(e=>e.k==='sc'&&e.team===t&&e.type==='con'&&inH(e,h)),n=r+cnt(e=>e.k==='sc'&&e.team===t&&e.type==='conx'&&inH(e,h));return n?`${r}/${n} (${pct(r,n)})`:'-'})]);
+    R.push([N(t)+' penaltydoelen',...sc(t,'pg')]);R.push([N(t)+' dropgoals',...sc(t,'dg')]);R.push([N(t)+' penalty tries',...sc(t,'pt')]);
+  }
+  for(const k of ['lo','sm']){
+    R.push(['h',k==='lo'?'Line-outs':'Scrums']);
+    for(const t of ['A','B']){const o=t==='A'?'B':'A';
+      R.push([N(t)+' eigen bal behouden',...H.map(h=>{const n=cnt(e=>e.k===k&&!e.re&&e.th===t&&inH(e,h)),w=cnt(e=>e.k===k&&!e.re&&e.th===t&&e.w===t&&inH(e,h));return n?`${w}/${n} (${pct(w,n)})`:'-'})]);
+      R.push([N(t)+' wint op inbreng '+N(o),...H.map(h=>cnt(e=>e.k===k&&!e.re&&e.th===o&&e.w===t&&inH(e,h)))]);
+      R.push([N(t)+' opnieuw bij eigen inbreng',...H.map(h=>cnt(e=>e.k===k&&e.re&&e.th===t&&inH(e,h)))]);
+    }
+  }
+  R.push(['h','Penalties']);
+  for(const t of ['A','B'])R.push(['Tegen '+N(t),...H.map(h=>cnt(e=>e.k==='pen'&&e.against===t&&inH(e,h)))]);
+  R.push(['h','Kaarten']);
+  for(const t of ['A','B'])for(const c of ['y','r20','r'])R.push([N(t)+' '+CL[c].toLowerCase(),...H.map(h=>cnt(e=>e.k==='card'&&e.team===t&&e.col===c&&inH(e,h)))]);
+  return R;
+}
+function pSum(){
+  const rows=statRows().map(r=>r[0]==='h'?`<tr class="h"><td colspan="4">${r[1]}</td></tr>`:`<tr><td>${esc(r[0])}</td>${r.slice(1).map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('');
+  const why=['A','B'].map(t=>{const m={};S.ev.forEach(e=>{if(e.k==='pen'&&e.against===t&&e.why)m[e.why]=(m[e.why]||0)+1});const s=Object.entries(m).map(([k,v])=>`${esc(k)} ${v}`).join(', ');return s?`<b>${esc(N(t))}</b>: ${s}`:''}).filter(Boolean).join('<br>');
+  return `<div class="tbl"><table><thead><tr><th>${esc(S.setup.cat)} · 2 x ${LEN()} min</th><th>1e</th><th>2e</th><th>Totaal</th></tr></thead><tbody>${rows}</tbody></table>
+  <p class="note">Eigen bal behouden = gewonnen bij eigen ingooi of inbreng, gedeeld door het aantal eigen ingooien of inbrengen. Opnieuw genomen telt daar niet in mee.${why?'<br>Redenen penalties: <br>'+why:''}</p></div>
+  <div class="acts"><a class="wa" href="https://wa.me/?text=${encodeURIComponent(summary())}" target="_blank" rel="noopener">Uitslag via WhatsApp (tekst)</a>
+  <button class="xl" data-act="xl" ${DL||SOLO?'':'disabled'}>${DL||SOLO?'Excel-bestand delen of opslaan':'Excel-download niet beschikbaar hier'}</button>
+  <p class="note" style="grid-column:1/-1;margin:0">Excel naar WhatsApp: ${SOLO?'het deelmenu van je telefoon opent; kies WhatsApp. Lukt dat niet, dan wordt het bestand gedownload.':'op iPhone opent het deelmenu; kies daar WhatsApp. Op Android wordt het bestand opgeslagen; stuur het daarna vanuit Downloads of Bestanden via WhatsApp.'}</p>
+  <button data-act="copy">Kopieer als tabel</button><button class="warn" data-act="reset" id="rst">Nieuwe wedstrijd</button></div>
+  <h3 class="sec">Volledig logboek</h3>${logList(S.ev.map((e,i)=>({e,i})),true)}`;
+}
+
+function tick(){
+  if(!S.setup)return;const ms=elapsed(),L=LEN()*60000,c=$('clock');
+  if(ms>=L){c.textContent=LEN()+'+'+mmss(ms-L);c.classList.add('over')}else{c.textContent=mmss(ms);c.classList.remove('over')}
+  $('sub').textContent=`${S.half}e helft · ${S.start?'loopt':'stil'}`;
+  $('go').textContent=S.start?'Pauze':(ms>0?'Verder':'Start');
+  bin();
+}
+function played(e){if(e.h===S.half)return elapsed()-e.ms;if(e.h===1&&S.half===2)return S.acc[0]-e.ms+elapsed();return 0}
+let lastBin='';
+function bin(){
+  let h='';
+  S.ev.forEach((e,i)=>{
+    if(e.k!=='card'||e.back)return;
+    const who=esc(N(e.team))+(e.nr!==''?' #'+esc(e.nr):'');
+    if(e.col==='r'){h+=`<span class="chip r">Rood ${who}</span>`;return}
+    const left=DUR[e.col]*60000-played(e);
+    if(left>0)h+=`<span class="chip ${e.col==='y'?'y':'r'}">${e.col==='y'?'Geel':'Rood 20'} ${who} <b>${mmss(left+999)}</b></span>`;
+    else{h+=`<button class="chip ok" data-act="back" data-v="${i}">${who} ${e.col==='y'?'mag terug':'vervanger mag erin'} ✓</button>`;
+      if(!e.bz){e.bz=true;save();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){}}}
+  });
+  if(h!==lastBin){$('bin').innerHTML=h;lastBin=h}
+}
+function render(){
+  if(!S.setup)return;
+  $('na').textContent=S.setup.a;$('nb').textContent=S.setup.b;$('sa').textContent=pts('A');$('sbb').textContent=pts('B');
+  $('h1').setAttribute('aria-pressed',S.half===1);$('h2').setAttribute('aria-pressed',S.half===2);
+  $('tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-act="tab" data-v="${k}" aria-selected="${S.tab===k}">${l}</button>`).join('');
+  $('panel').innerHTML=S.tab==='score'?pScore():S.tab==='lo'?pSet('lo'):S.tab==='sm'?pSet('sm'):S.tab==='pen'?pPen():pSum();
+  tick();
+}
+function show(){
+  const on=!!S.setup;$('setup').hidden=on;$('match').style.display=on?'block':'none';
+  if(on)render();else{cat=S.last.cat??1;drawSetup();$('err').textContent=''}
+}
+const stop=()=>{if(S.start){S.acc[S.half-1]+=Date.now()-S.start;S.start=null}};
+
+let armed=0;
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-act]');if(!b||!S.setup)return;
+  const a=b.dataset.act,v=b.dataset.v,t=b.dataset.t,k=b.dataset.k;
+  if(a==='tab'){S.tab=v;save();render();window.scrollTo(0,0)}
+  else if(a==='go'){if(S.start){stop();wake(false)}else{S.start=Date.now();wake(true)}save();tick()}
+  else if(a==='half'){const h=+v;if(h!==S.half){stop();S.half=h;wake(false);save();render();say(h+'e helft. Druk op Start bij de aftrap.')}}
+  else if(a==='undo'){const e=S.ev.pop();save();render();say(e?'Ongedaan: '+desc(e).replace(/<[^>]+>/g,''):'Niets om ongedaan te maken')}
+  else if(a==='score')scoreFlow(t,v);
+  else if(a==='conv')pick(`Conversie ${N(t)}?`,'',[{v:'con',l:'Raak (+2)',c:'ok'},{v:'conx',l:'Mis'}],c=>{if(c==='conx')add({k:'sc',team:t,type:'conx',nr:''},`Conversie mis ${N(t)}`);else pick(`Conversie ${N(t)} raak`,'Wie trapte?',nums(),n=>add({k:'sc',team:t,type:'con',nr:n},`Conversie ${N(t)}${nr(n)}`),false,'Toch niet')},true);
+  else if(a==='set')add({k,th:t,w:v,re:false},`${KN[k]} ${N(t)}, ${N(v)} wint`);
+  else if(a==='re')add({k,th:t,re:true},`${KN[k]} ${N(t)} opnieuw`);
+  else if(a==='pen'){const e=add({k:'pen',against:t,why:''},`Penalty tegen ${N(t)}`);pick(`Penalty tegen ${N(t)}`,'Reden (optioneel)',WHY.map(w=>({v:w,l:w})),w=>{e.why=w;save();render()},true,'Overslaan')}
+  else if(a==='resetmenu')pick('Reset','Wat wil je resetten?',[
+      {v:'clock',l:`Klok ${S.half}e helft op 00:00`},
+      {v:'all',l:'Hele wedstrijd wissen',c:'ok'}],r=>{
+      if(r==='clock'){stop();S.acc[S.half-1]=0;wake(false);save();render();say(`Klok ${S.half}e helft staat weer op 00:00. Tellingen blijven staan.`);return}
+      pick('Hele wedstrijd wissen?',`Score, line-outs, scrums, penalties, kaarten en klok worden gewist (${S.ev.length} invoer). Dit kan niet ongedaan worden. Download eerst Excel als je de gegevens wilt houden.`,
+        [{v:1,l:'Ja, alles wissen',c:'ok'}],()=>{const c=CATS.findIndex(x=>x[0]===S.setup.cat);S=fresh({a:S.setup.a,b:S.setup.b,cat:c<0?1:c});wake(false);lastBin='';$('bin').innerHTML='';save();show()},true,'Nee, terug');
+    },true);
+  else if(a==='card')pick(`${CL[v]} ${N(t)}`,'Welk rugnummer?',nums(),n=>add({k:'card',team:t,col:v,nr:n},`${CL[v]} ${N(t)}${nr(n)}`));
+  else if(a==='back'){const e=S.ev[+v];if(e){e.back=true;save();render();say(`${N(e.team)}${nr(e.nr)} weer in het veld`)}}
+  else if(a==='del'){const e=S.ev.splice(+v,1)[0];save();render();if(e)say('Verwijderd: '+desc(e).replace(/<[^>]+>/g,''))}
+  else if(a==='copy')copy();
+  else if(a==='xl')excel();
+  else if(a==='reset'){
+    if(Date.now()-armed>3000){armed=Date.now();b.textContent='Tik nogmaals';say('Tik binnen 3 seconden nogmaals. Download eerst Excel als je de gegevens wilt houden.');setTimeout(()=>{const r=$('rst');if(r)r.textContent='Nieuwe wedstrijd'},3000);return}
+    const c=CATS.findIndex(x=>x[0]===S.setup.cat);S=fresh({a:S.setup.a,b:S.setup.b,cat:c<0?1:c});wake(false);save();show();
+  }
+});
+
+/* export */
+const HL={1:'1e helft',2:'2e helft',0:'Totaal'};
+const hms=ts=>{const d=new Date(ts);return [d.getHours(),d.getMinutes(),d.getSeconds()].map(x=>String(x).padStart(2,'0')).join(':')};
+function sheets(){
+  const over=[[`${S.setup.a} vs ${S.setup.b}`,'','',''],[`${S.setup.cat}, 2 x ${LEN()} minuten`,'','',''],['','1e helft','2e helft','Totaal']]
+    .concat(statRows().map(r=>r[0]==='h'?[r[1],'','','']:r));
+  let a=0,b=0;
+  const score=[['Nr','Helft','Minuut','Team','Score','Rugnummer','Punten','Stand']].concat(S.ev.filter(e=>e.k==='sc').map((e,i)=>{e.team==='A'?a+=PTS[e.type]:b+=PTS[e.type];return [i+1,HL[e.h],minute(e.h,e.ms),N(e.team),LBL[e.type],e.nr===''?'':+e.nr,PTS[e.type],`${a}-${b}`]}));
+  const set=[['Helft','Minuut','Spelfase','Inbreng door','Gewonnen door','Gestolen','Opnieuw','Tijdstip']].concat(S.ev.filter(e=>e.k==='lo'||e.k==='sm').map(e=>[HL[e.h],minute(e.h,e.ms),KN[e.k],N(e.th),e.re?'':N(e.w),e.re?'':(e.th!==e.w?'ja':'nee'),e.re?'ja':'nee',hms(e.at)]));
+  const pen=[['Helft','Minuut','Penalty tegen','Reden','Tijdstip']].concat(S.ev.filter(e=>e.k==='pen').map(e=>[HL[e.h],minute(e.h,e.ms),N(e.against),e.why,hms(e.at)]));
+  const card=[['Helft','Minuut','Team','Kaart','Rugnummer','Duur (min)','Teruggemeld','Tijdstip']].concat(S.ev.filter(e=>e.k==='card').map(e=>[HL[e.h],minute(e.h,e.ms),N(e.team),CL[e.col],e.nr===''?'':+e.nr,DUR[e.col]||'permanent',e.back?'ja':(DUR[e.col]?'nee':''),hms(e.at)]));
+  return [['Overzicht',over,[34,14,14,14]],['Scoreverloop',score,[5,10,8,16,14,11,8,8]],['Line-outs en scrums',set,[10,8,10,16,16,9,9,10]],['Penalties',pen,[10,8,18,18,10]],['Kaarten',card,[10,8,16,16,11,10,12,10]]];
+}
+function summary(){
+  const A=S.setup.a,B=S.setup.b,L=[`${A} ${pts('A')} - ${pts('B')} ${B}`,`${S.setup.cat}, 2 x ${LEN()} min. 1e helft: ${pts('A',1)} - ${pts('B',1)}`,''];
+  const sc=S.ev.filter(e=>e.k==='sc'&&e.type!=='conx');
+  if(sc.length){L.push('Scoreverloop:');let a=0,b=0;S.ev.forEach(e=>{if(e.k!=='sc')return;e.team==='A'?a+=PTS[e.type]:b+=PTS[e.type];if(e.type!=='conx')L.push(`${minute(e.h,e.ms)}' ${LBL[e.type]} ${N(e.team)}${e.nr!==''?' #'+e.nr:''} (${a}-${b})`)});L.push('')}
+  for(const k of ['lo','sm']){L.push((k==='lo'?'Line-outs':'Scrums')+' eigen bal behouden:');for(const t of ['A','B']){const n=cnt(e=>e.k===k&&!e.re&&e.th===t),w=cnt(e=>e.k===k&&!e.re&&e.th===t&&e.w===t);L.push(`${N(t)} ${w}/${n} (${pct(w,n)})`)}}
+  L.push('',`Penalties tegen: ${A} ${cnt(e=>e.k==='pen'&&e.against==='A')}, ${B} ${cnt(e=>e.k==='pen'&&e.against==='B')}`);
+  const cs=S.ev.filter(e=>e.k==='card');if(cs.length)L.push('Kaarten: '+cs.map(e=>`${minute(e.h,e.ms)}' ${CL[e.col].toLowerCase()} ${N(e.team)}${e.nr!==''?' #'+e.nr:''}`).join(', '));
+  return L.join('\n');
+}
+async function copy(){
+  const txt=sheets().map(([n,r])=>n+'\n'+r.map(c=>c.join('\t')).join('\n')).join('\n\n');
+  try{await navigator.clipboard.writeText(txt);say('Gekopieerd. Plak in Excel: elke waarde komt in een eigen cel.')}catch(e){say('Kopiëren lukte niet in deze weergave')}
+}
+let DL=null,libP=null;const SOLO=!window.claude;
+const lib=()=>libP||(libP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>window.XLSX?ok(window.XLSX):no();s.onerror=()=>{libP=null;no()};document.head.appendChild(s)}));
+(async()=>{try{DL=window.claude&&await window.claude.use('downloads')}catch(e){DL=null}if(DL||SOLO)lib().catch(()=>{});if(S.tab==='sum')render()})();
+async function excel(){
+  let X;try{X=await lib()}catch(e){say('Excel-onderdeel laadde niet. Controleer je verbinding.');return}
+  const wb=X.utils.book_new();
+  for(const [n,r,w] of sheets()){const ws=X.utils.aoa_to_sheet(r);ws['!cols']=w.map(x=>({wch:x}));X.utils.book_append_sheet(wb,ws,n)}
+  const d=new Date(),ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const fn=`${S.setup.a} vs ${S.setup.b} ${ds}.xlsx`.replace(/[^\p{L}\p{N} ._-]/gu,'');
+  if(!DL){
+    try{const f=new File([X.write(wb,{type:'array',bookType:'xlsx'})],fn,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+      if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:fn.replace('.xlsx','')});say('Gedeeld');return}}
+    catch(e){if(e&&e.name==='AbortError'){say('Delen geannuleerd');return}}
+    try{X.writeFile(wb,fn);say('Excel-bestand gedownload. Deel het vanuit je downloads via WhatsApp.')}catch(e){say('Downloaden lukte niet. Gebruik Kopieer als tabel.')}return}
+  try{await DL.save({filename:fn,data:X.write(wb,{type:'array',bookType:'xlsx'})});say('Excel-bestand opgeslagen')}
+  catch(e){const c=e&&e.code;say(c==='declined'?'Opslaan geannuleerd':c==='host_unavailable'?'Deze app kan geen bestanden opslaan. Open de pagina in een browser of gebruik Kopieer als tabel.':c==='rate_limited'?'Even wachten en opnieuw proberen':'Opslaan lukte niet. Gebruik Kopieer als tabel.')}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.start)wake(true)});
+setInterval(tick,250);
+show();
+}
+</script>
+</body>
+</html>
