@@ -51,9 +51,9 @@ input.t{width:100%;font-size:18px;padding:12px 14px;border-radius:12px;border:2p
     <div class="lang" id="lang" role="group" aria-labelledby="lgL"><button type="button" data-lang="nl" aria-pressed="false">Nederlands</button><button type="button" data-lang="en" aria-pressed="false">English</button></div>
     <label class="f" id="haL" data-i="haQ">Speelt ons team thuis of uit?</label>
     <div class="ha" id="ha" role="group" aria-labelledby="haL"><button type="button" data-ha="thuis" aria-pressed="false" data-i="home">Thuis</button><button type="button" data-ha="uit" aria-pressed="false" data-i="away">Uit</button></div>
-    <label class="f" for="ta" data-i="ownL">Ons team (paars)</label>
+    <label class="f" for="ta" data-i="ownL">Ons team</label>
     <input class="t" id="ta" maxlength="24" autocomplete="off" value="RCW">
-    <label class="f" for="tb" data-i="oppL">Tegenstander (oranje)</label>
+    <label class="f" for="tb" data-i="oppL">Tegenstander</label>
     <input class="t" id="tb" maxlength="24" autocomplete="off" placeholder="Bijv. Mokum" data-ph="oppPh">
     <label class="f" data-i="catL">Leeftijdscategorie</label>
     <div class="cats" id="cats"></div>
@@ -189,7 +189,7 @@ let LANG=(S.setup&&S.setup.lang)||S.last.lang||'';
 const EN=()=>LANG==='en';
 const tr=(nl,en)=>EN()?en:nl;
 const I={title:['Wedstrijdteller','Match tally'],by:['door Harold Schuil','by Harold Schuil'],intro:['Stand, line-outs, scrums, penalties en kaarten met één tik bijhouden.','Track score, line-outs, scrums, penalties and cards with one tap.'],
-  haQ:['Speelt ons team thuis of uit?','Is our team playing home or away?'],home:['Thuis','Home'],away:['Uit','Away'],ownL:['Ons team (paars)','Our team (purple)'],oppL:['Tegenstander (oranje)','Opponent (orange)'],oppPh:['Bijv. Mokum','E.g. Mokum'],
+  haQ:['Speelt ons team thuis of uit?','Is our team playing home or away?'],home:['Thuis','Home'],away:['Uit','Away'],ownL:['Ons team','Our team'],oppL:['Tegenstander','Opponent'],oppPh:['Bijv. Mokum','E.g. Mokum'],
   catL:['Leeftijdscategorie','Age category'],startM:['Start wedstrijd','Start match'],h1:['1e helft','1st half'],h2:['2e helft','2nd half']};
 const LBLs={try:['Try','Try'],con:['Conversie','Conversion'],conx:['Conversie mis','Conversion missed'],pg:['Penaltydoel','Penalty goal'],dg:['Dropgoal','Drop goal'],pt:['Penalty try','Penalty try']};
 const LBL=k=>tr(...LBLs[k]);
